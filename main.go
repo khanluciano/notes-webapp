@@ -394,6 +394,29 @@ func initDB() {
 		log.Printf("Error creating note_files table: %v", err)
 	}
 
+	// Ensure users table columns are correct for existing tables
+	if _, err = db.Exec(`ALTER TABLE users ALTER COLUMN username TYPE VARCHAR(25);`); err != nil {
+		log.Printf("Error altering username column: %v", err)
+	}
+	if _, err = db.Exec(`ALTER TABLE users ALTER COLUMN password DROP NOT NULL;`); err != nil {
+		log.Printf("Error dropping NOT NULL on password: %v", err)
+	}
+	// Ensure google_id column exists and has unique constraint
+	if _, err = db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS google_id TEXT;`); err != nil {
+		log.Printf("Error adding google_id column: %v", err)
+	}
+	if _, err = db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS users_google_id_key ON users(google_id);`); err != nil {
+		log.Printf("Error creating unique index on google_id: %v", err)
+	}
+	// Ensure email column exists
+	if _, err = db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT;`); err != nil {
+		log.Printf("Error adding email column: %v", err)
+	}
+	// Ensure username unique index exists (if not from CREATE TABLE IF NOT EXISTS)
+	if _, err = db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS users_username_key ON users(username);`); err != nil {
+		log.Printf("Error creating unique index on username: %v", err)
+	}
+
 	// "inline" marks files embedded directly in the note body (media blocks)
 	// so they are not duplicated in the legacy attachments list.
 	if _, err = db.Exec(`ALTER TABLE note_files ADD COLUMN IF NOT EXISTS inline BOOLEAN DEFAULT FALSE;`); err != nil {
